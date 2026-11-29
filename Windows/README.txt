@@ -22,6 +22,8 @@ What it does
   ProPresenter 7 (.pro), ChordPro, SongSelect (.txt, .usr) and plain text (Show > Import Songs, Ctrl+I).
 - Import a PDF (Show > Import PDF): each page becomes a slide, filling the screen. PowerPoint, Keynote and Google
   Slides decks come in this way after saving them as a PDF.
+- Scripture (Show > Scripture, Ctrl+B): import a Bible (Zefania, OSIS, USFX or USX), type a reference such as
+  Juan 3:16-18 or search for words, and add the passage to the show, with a second Bible below if you like.
 - Build the order of service, and keep several services ("shows").
 - Run it live: click a slide, or use the arrow keys and Space. F1 clears everything, F2 the words, F3 the
   background, F4 blacks out the screen and F5 brings it back. V, C, B and the other section keys jump to a song's
@@ -33,7 +35,7 @@ What it does
 - Settings (File > Settings, Ctrl+,): dark or light, text size, English or Spanish (Español), and the colours for
   LIVE and each kind of song section.
 
-Not in this beta yet: playing videos and audio, Bibles, editing slide styles, themes, stage display, timers and
+Not in this beta yet: playing videos and audio, editing slide styles, themes, stage display, timers and
 messages. Slides made on a Mac with those still show their words and pictures.
 
 Your project
