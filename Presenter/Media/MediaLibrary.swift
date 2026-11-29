@@ -57,6 +57,32 @@ final class MediaLibrary {
         return asset
     }
 
+    /// Draws each page of a PDF the operator picked as a picture and copies them into the media folder, marked as one
+    /// PDF (`MediaAsset.page`), so the media bin keeps them together. Not added to the project: the caller does that.
+    /// `progress` gets the page being imported and the total, after the pages are drawn.
+    func importPDF(at url: URL, progress: (Int, Int) -> Void = { _, _ in }) async throws -> [MediaAsset] {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PDF-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let files = try await Task.detached(priority: .userInitiated) {
+            let isScoped = url.startAccessingSecurityScopedResource()
+            defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
+            return try PDFPages.render(url, into: folder, maxPixels: MediaLibrary.maxPixelSize) { _, _ in }
+        }.value
+        let documentID = UUID()
+        let name = url.deletingPathExtension().lastPathComponent
+        let store = store
+        var assets: [MediaAsset] = []
+        for (index, file) in files.enumerated() {
+            progress(index + 1, files.count)
+            var asset = try await Task.detached { try store.importImage(at: file) }.value
+            asset.page = DocumentPage(documentID: documentID, documentName: name, number: index + 1)
+            assets.append(asset)
+        }
+        logger.info("Imported the PDF \(url.lastPathComponent, privacy: .public): \(assets.count) pages as \(documentID, privacy: .public)")
+        preload(assets)
+        return assets
+    }
+
     /// Copies an audio file the operator picked into the media folder, after checking it plays.
     func importAudio(at url: URL) async throws -> MediaAsset {
         let isScoped = url.startAccessingSecurityScopedResource()

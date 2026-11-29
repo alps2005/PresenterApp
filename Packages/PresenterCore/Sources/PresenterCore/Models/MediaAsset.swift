@@ -22,6 +22,9 @@ public struct MediaAsset: Identifiable, Codable, Hashable, Sendable {
     public var importedAt: Date
     /// Seconds, for videos and audio.
     public var duration: Double?
+    /// For a page of an imported PDF (a picture of it): which PDF, and which page. The media bin keeps a PDF's pages
+    /// together as one item. Nil for everything else. Older versions ignore it and list the pages as pictures.
+    public var page: DocumentPage?
 
     public init(
         id: UUID = UUID(),
@@ -31,7 +34,8 @@ public struct MediaAsset: Identifiable, Codable, Hashable, Sendable {
         pixelWidth: Int,
         pixelHeight: Int,
         importedAt: Date = .now,
-        duration: Double? = nil
+        duration: Double? = nil,
+        page: DocumentPage? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -41,5 +45,22 @@ public struct MediaAsset: Identifiable, Codable, Hashable, Sendable {
         self.pixelHeight = pixelHeight
         self.importedAt = importedAt
         self.duration = duration
+        self.page = page
+    }
+}
+
+/// Where a picture came from when it's a page of a PDF.
+public struct DocumentPage: Codable, Hashable, Sendable {
+    /// Shared by every page of one imported PDF.
+    public var documentID: UUID
+    /// The PDF's name without its extension, for the media bin: "Sermon".
+    public var documentName: String
+    /// 1 for the first page.
+    public var number: Int
+
+    public init(documentID: UUID, documentName: String, number: Int) {
+        self.documentID = documentID
+        self.documentName = documentName
+        self.number = number
     }
 }

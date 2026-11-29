@@ -38,6 +38,8 @@ struct OperatorView: View {
             }
         }
         .operatorLook()
+        // The media bin keeps which PDFs are open there.
+        .environment(ui)
         .background(WindowScreenReader { outputManager.operatorWindowMoved(to: $0) })
         #if DEBUG
         .onAppear { openEditorIfAsked() }
@@ -135,36 +137,26 @@ struct OperatorView: View {
         }
     }
 
-    /// Turns a PDF's pages into a presentation, one picture per slide, added to the show. Keynote and PowerPoint decks
-    /// come in this way after File › Export To › PDF.
+    /// Puts a PDF in the media bin as one item that opens to list its pages; clicking a page shows it on the audience
+    /// output. Keynote and PowerPoint decks come in this way after File › Export To › PDF.
     private func importPDF() {
         guard let url = MediaPanel.choose([.pdf], message: String(localized: "Choose a PDF. Export a Keynote or PowerPoint deck as a PDF first.")).first
         else { return }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("PDF-\(UUID().uuidString)", isDirectory: true)
+        importPDF(at: url)
+    }
+
+    private func importPDF(at url: URL) {
         let title = url.deletingPathExtension().lastPathComponent
         pdfImportStatus = String(localized: "Reading “\(title)”…")
         Task {
-            defer {
-                pdfImportStatus = nil
-                try? FileManager.default.removeItem(at: folder)
-            }
+            defer { pdfImportStatus = nil }
             do {
-                let pages = try await Task.detached(priority: .userInitiated) {
-                    let isScoped = url.startAccessingSecurityScopedResource()
-                    defer { if isScoped { url.stopAccessingSecurityScopedResource() } }
-                    return try PDFPages.render(url, into: folder, maxPixels: MediaLibrary.maxPixelSize) { _, _ in }
-                }.value
-                var assetIDs: [UUID] = []
-                for (index, page) in pages.enumerated() {
-                    pdfImportStatus = String(localized: "Importing page \(index + 1) of \(pages.count)…")
-                    let asset = try await mediaLibrary.importImage(at: page)
-                    coordinator.addMediaAsset(asset)
-                    assetIDs.append(asset.id)
+                let pages = try await mediaLibrary.importPDF(at: url) { page, count in
+                    pdfImportStatus = String(localized: "Importing page \(page) of \(count)…")
                 }
-                if let item = coordinator.addPresentation(title: title, pictures: assetIDs) {
-                    browsedPresentationID = nil
-                    scrollRequest = item.id
-                }
+                for page in pages { coordinator.addMediaAsset(page) }
+                if let documentID = pages.first?.page?.documentID { ui.openMediaDocuments.insert(documentID) }
+                isMediaBinVisible = true
             } catch {
                 pdfImportProblem = error.localizedDescription
             }
@@ -177,6 +169,10 @@ struct OperatorView: View {
     private func openEditorIfAsked() {
         if UserDefaults.standard.string(forKey: ImportSongsSheet.debugFolderKey)?.isEmpty == false {
             ui.isImportingSongs = true
+        }
+        // `-PresenterDebugImportPDF <file>` puts a PDF in the media bin without the open panel.
+        if let pdf = UserDefaults.standard.string(forKey: "PresenterDebugImportPDF"), !pdf.isEmpty {
+            importPDF(at: URL(fileURLWithPath: pdf))
         }
         // `-PresenterDebugGoLive YES` puts the first slide live with a message and a prop, to check the outputs.
         if UserDefaults.standard.bool(forKey: "PresenterDebugGoLive"), let item = coordinator.project.playlist.items.first,

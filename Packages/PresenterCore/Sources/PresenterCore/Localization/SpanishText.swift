@@ -150,7 +150,6 @@ enum SpanishText {
         "Edit Timer": "Editar temporizador",
         "Go To Next Timer": "Ir al siguiente temporizador",
         "Group Label": "Etiqueta de grupo",
-        "Import Pictures": "Importar imágenes",
         "Import Song": "Importar canción",
         "Import Songs": "Importar canciones",
         "Move to Folder": "Mover a carpeta",

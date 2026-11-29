@@ -157,7 +157,7 @@ final class BridgeSessionTests: XCTestCase {
         return data
     }
 
-    func testAPDFsPagesBecomeAPresentationOfPicturesFillingTheScreen() throws {
+    func testAPDFIsOneItemInTheMediaLibraryAndItsPagesShowOnTheOutput() throws {
         let pages = folder.appendingPathComponent("pages", isDirectory: true)
         try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: true)
         let first = pages.appendingPathComponent("Sermon page 1.png")
@@ -166,24 +166,38 @@ final class BridgeSessionTests: XCTestCase {
         try Self.pngHeader(width: 1527, height: 1976).write(to: second)
 
         let session = BridgeSession(dataDirectory: folder.appendingPathComponent("project"))
-        let answer = try ok(session, ["type": "addPictures", "title": "Sermon", "paths": [first.path, second.path]])
-        let state = try state(session)
-        XCTAssertEqual(state["selectedItemID"] as? String, answer["itemID"] as? String)
-        XCTAssertEqual((state["items"] as? [[String: Any]])?.map { $0["title"] as? String }, ["Sermon"])
-        let backgrounds = slides(state).compactMap { ($0["slide"] as? [String: Any])?["background"] as? [String: Any] }
-        XCTAssertEqual(backgrounds.map { $0["kind"] as? String }, ["image", "image"])
-        XCTAssertEqual(backgrounds.map { $0["scaling"] as? String }, ["fit", "fit"])
-        for background in backgrounds {
-            let path = try XCTUnwrap(background["path"] as? String)
+        let answer = try ok(session, ["type": "importPDF", "title": "Sermon", "paths": [first.path, second.path]])
+        var state = try state(session)
+        XCTAssertTrue(session.coordinator.project.presentations.isEmpty, "No presentation is made")
+        XCTAssertEqual((state["items"] as? [Any])?.count, 0)
+        let media = try XCTUnwrap(state["media"] as? [[String: Any]])
+        XCTAssertEqual(media.count, 1)
+        XCTAssertEqual(media[0]["id"] as? String, answer["documentID"] as? String)
+        XCTAssertEqual(media[0]["kind"] as? String, "pdf")
+        XCTAssertEqual(media[0]["name"] as? String, "Sermon")
+        let listed = try XCTUnwrap(media[0]["pages"] as? [[String: Any]])
+        XCTAssertEqual(listed.map { $0["number"] as? Int }, [1, 2])
+        for page in listed {
+            let path = try XCTUnwrap(page["path"] as? String)
             XCTAssertTrue(FileManager.default.fileExists(atPath: path), path)
         }
         let assets = session.coordinator.project.mediaAssets
         XCTAssertEqual(assets.map(\.pixelWidth), [3840, 1527])
-        XCTAssertEqual(assets.map(\.pixelHeight), [2160, 1976])
 
-        // Undo takes the presentation away; the pictures stay recorded, as on the Mac.
+        // A page goes on the background layer, whole.
+        let secondID = try XCTUnwrap(listed[1]["id"] as? String)
+        try ok(session, ["type": "showMedia", "assetID": secondID])
+        state = try self.state(session)
+        XCTAssertEqual(state["liveMediaID"] as? String, secondID)
+        let background = try XCTUnwrap((state["audience"] as? [String: Any])?["background"] as? [String: Any])
+        XCTAssertEqual(background["kind"] as? String, "image")
+        XCTAssertEqual(background["scaling"] as? String, "fit")
+        XCTAssertEqual(try reply(session, ["type": "showMedia", "assetID": UUID().uuidString])["ok"] as? Bool, false)
+
+        // Deleting the PDF takes all its pages, and Undo brings them back.
+        try ok(session, ["type": "deleteMedia", "assetIDs": listed.compactMap { $0["id"] as? String }])
+        XCTAssertEqual((try self.state(session)["media"] as? [Any])?.count, 0)
         try ok(session, ["type": "undo"])
-        XCTAssertTrue(session.coordinator.project.presentations.isEmpty)
         XCTAssertEqual(session.coordinator.project.mediaAssets.count, 2)
     }
 
@@ -196,7 +210,7 @@ final class BridgeSessionTests: XCTestCase {
         try Data("not a picture".utf8).write(to: bad)
 
         let session = BridgeSession(dataDirectory: folder.appendingPathComponent("project"))
-        let answer = try reply(session, ["type": "addPictures", "title": "Broken", "paths": [good.path, bad.path]])
+        let answer = try reply(session, ["type": "importPDF", "title": "Broken", "paths": [good.path, bad.path]])
         XCTAssertEqual(answer["ok"] as? Bool, false)
         XCTAssertTrue((answer["error"] as? String ?? "").contains("page 2.png"))
         XCTAssertTrue(session.coordinator.project.presentations.isEmpty)
@@ -204,7 +218,7 @@ final class BridgeSessionTests: XCTestCase {
         let media = folder.appendingPathComponent("project/Media").path
         XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: media)) ?? [], [])
 
-        XCTAssertEqual(try reply(session, ["type": "addPictures", "title": "None", "paths": [String]()])["ok"] as? Bool, false)
+        XCTAssertEqual(try reply(session, ["type": "importPDF", "title": "None", "paths": [String]()])["ok"] as? Bool, false)
     }
 
     func testEditingWordsRewritesTheSlides() throws {

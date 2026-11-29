@@ -1,4 +1,4 @@
-The ninth beta of **Presenter for Windows** brings **PDF import**: a sermon deck or announcements saved as a PDF become slides, a page per slide.
+The ninth beta of **Presenter for Windows** brings **PDFs** and a **Media panel**: a sermon deck or announcements saved as a PDF go into the media library as one item, and a click shows a page on screen.
 
 This is still an early beta. Please try it at a rehearsal before using it in a service, and [tell us](https://github.com/alps2005/PresenterApp/issues) what goes wrong or what you miss.
 
@@ -21,13 +21,15 @@ Your project carries over either way, because it's kept separately in `%LOCALAPP
 
 There are no automatic updates in the beta. To remove Presenter, use **Windows Settings › Apps › Installed apps**. Your project stays on the computer; delete that folder yourself if you want it gone too.
 
-## New in beta 9: Import PDF (Show › Import PDF…)
+## New in beta 9: PDFs in the media library
 
-- **Each page becomes a slide**, filling the screen over black, as on the Mac (File › Import PDF…). PowerPoint, Keynote and Google Slides decks come in this way after saving or downloading them as a PDF.
-- The presentation is added to the library and the end of the show, named after the file. **Edit › Undo** takes it away.
-- Pages are drawn with the PDF reader built into Windows, in the background: the status bar counts them, and the show can carry on live meanwhile. A long deck takes a moment.
+- **The Media panel**, under the slides, lists the project's PDFs and pictures, as the Mac's media bin does, with the pictures and videos of a project made on a Mac (videos don't play yet).
+- **Import a PDF** with **Show › Import PDF…** or the panel's **Import PDF…** button. PowerPoint, Keynote and Google Slides decks come in this way after saving or downloading them as a PDF. Pages are drawn with the PDF reader built into Windows, in the background: the status bar counts them, and the show can carry on live meanwhile.
+- **A PDF is one item**, showing its first page and how many pages it has. **Click it to open it** and its pages appear beside it; click it again to close it. A PDF you've just imported opens on its own.
+- **Click a page** to show it on the audience output, whole, behind the words; the words on screen stay. The page on screen, and its PDF, are framed in LIVE's colour. **Clear Background** (F3) takes it off.
+- **Right-click** a PDF to open or close it, show its first page, or **Delete PDF…**. **Edit › Undo** brings a deleted PDF back.
 - A damaged or password-protected PDF is turned down with a message, and nothing is added.
-- A project with imported PDFs opens on a Mac, and the other way round (File › Export Project…).
+- PDFs travel with the project (**File › Export Project…**). Presenter for Mac 1.6.2 lists their pages as separate pictures; the next Mac update keeps each PDF together, as here.
 
 ## New in betas 7 and 8: Scripture (Show › Scripture…, Ctrl+B)
 

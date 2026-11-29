@@ -39,6 +39,21 @@ public sealed class MainWindow : Window
     /// <summary>True while a PDF's pages are being drawn, so a second import waits for the first.</summary>
     private bool importingPDF;
 
+    private const double MediaTileWidth = 160;
+    private const double MediaTileHeight = 90;
+    private readonly StackPanel mediaRow = new() { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12, 0, 12, 8) };
+    private readonly TextBlock mediaHint = new()
+    {
+        Text = T("Import a PDF with Show › Import PDF…, then click a page to show it on screen, behind the words."),
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(12, 0, 12, 8),
+        Opacity = 0.7,
+    };
+    /// <summary>The PDFs open in the media panel, showing their pages. A PDF just imported opens.</summary>
+    private readonly HashSet<Guid> openDocuments = [];
+    /// <summary>Each media tile and what it stands for: a picture, a page, or a PDF's pages, for the LIVE frame.</summary>
+    private readonly List<(Border Tile, HashSet<Guid> IDs)> mediaTiles = [];
+
     private readonly ComboBox showPicker = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox itemList = new();
     private readonly ListBox libraryList = new();
@@ -282,11 +297,44 @@ public sealed class MainWindow : Window
         var column = new DockPanel();
         DockPanel.SetDock(header, Dock.Top);
         column.Children.Add(header);
+        var media = MediaPanel();
+        DockPanel.SetDock(media, Dock.Bottom);
+        column.Children.Add(media);
         var content = new StackPanel();
         content.Children.Add(emptyHint);
         content.Children.Add(slideGrid);
         column.Children.Add(new ScrollViewer { Content = content, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
         return column;
+    }
+
+    /// <summary>
+    /// The media library under the slides, as the Mac's media bin: pictures and videos, and each PDF as one item that
+    /// opens and closes with a click to list its pages. Clicking a picture or a page shows it on the audience output.
+    /// </summary>
+    private Control MediaPanel()
+    {
+        var import = new Button { Content = T("Import PDF…") };
+        import.Click += (_, _) => ImportPDF();
+        var heading = Heading(T("MEDIA"));
+        heading.VerticalAlignment = VerticalAlignment.Center;
+        var header = new DockPanel { Margin = new Thickness(12, 8, 12, 6) };
+        DockPanel.SetDock(import, Dock.Right);
+        header.Children.Add(import);
+        header.Children.Add(heading);
+
+        var panel = new DockPanel();
+        DockPanel.SetDock(header, Dock.Top);
+        panel.Children.Add(header);
+        var list = new ScrollViewer
+        {
+            Content = mediaRow,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        panel.Children.Add(new Panel { Children = { mediaHint, list } });
+        var border = new Border { Child = panel, Height = 200, BorderThickness = new Thickness(0, 1, 0, 0) };
+        App.UseBrush(border, Border.BorderBrushProperty, App.PanelBrushKey);
+        return border;
     }
 
     private Control RightColumn()
@@ -492,9 +540,9 @@ public sealed class MainWindow : Window
     }
 
     /// <summary>
-    /// Turns a PDF's pages into a presentation, one picture per slide filling the screen over black, added to the show.
-    /// PowerPoint, Keynote and Google Slides decks come in this way after saving them as a PDF. The pages are drawn
-    /// off the UI thread, so the show can carry on live meanwhile; the status bar counts them.
+    /// Puts a PDF in the media library as one item that opens to list its pages; clicking a page shows it on the audience
+    /// output. PowerPoint, Keynote and Google Slides decks come in this way after saving them as a PDF. The pages are
+    /// drawn off the UI thread, so the show can carry on live meanwhile; the status bar counts them.
     /// </summary>
     private async void ImportPDF()
     {
@@ -518,9 +566,19 @@ public sealed class MainWindow : Window
             });
             var pages = await Task.Run(() => PdfPages.RenderAsync(path, folder, PdfPages.MaxPixels, progress));
             rendering = false;
-            var reply = Run(new { type = "addPictures", title, paths = pages });
-            if (reply.Ok) status.Text = pages.Count == 1 ? T("Added “{0}”: 1 slide.", title) : T("Added “{0}”: {1} slides.", title, pages.Count);
-            else await Dialogs.Inform(this, T("The PDF wasn't imported"), reply.Error ?? "");
+            var reply = Run(new { type = "importPDF", title, paths = pages });
+            if (reply.Ok)
+            {
+                if (Guid.TryParse(reply.GetString("documentID"), out var documentID)) openDocuments.Add(documentID);
+                FillMedia();
+                HighlightMedia();
+                status.Text = pages.Count == 1 ? T("“{0}” is in the media library: 1 page.", title)
+                                               : T("“{0}” is in the media library: {1} pages.", title, pages.Count);
+            }
+            else
+            {
+                await Dialogs.Inform(this, T("The PDF wasn't imported"), reply.Error ?? "");
+            }
         }
         catch (PdfPagesException error)
         {
@@ -747,7 +805,9 @@ public sealed class MainWindow : Window
             }
             itemList.SelectedItem = itemList.Items.OfType<ListBoxItem>().FirstOrDefault(i => (i.Tag as ItemInfo)?.ID == state.SelectedItemID);
             if (projectChanged || state.SelectedItemID != shownItem) FillSlides();
+            if (projectChanged) FillMedia();
             HighlightLive();
+            HighlightMedia();
 
             if (state.AudienceKey != shownAudience)
             {
@@ -874,6 +934,131 @@ public sealed class MainWindow : Window
     {
         foreach (var (position, tile) in tiles)
             tile.BorderBrush = position == state.Live ? LiveBrush : Brushes.Transparent;
+    }
+
+    // MARK: - Media
+
+    private void FillMedia()
+    {
+        mediaRow.Children.Clear();
+        mediaTiles.Clear();
+        mediaHint.IsVisible = state.Media.Count == 0;
+        foreach (var item in state.Media)
+        {
+            if (item.Pages is { } pages)
+            {
+                mediaRow.Children.Add(PdfItem(item, pages));
+                continue;
+            }
+            var tile = MediaTile(item.Path, item.Name, fit: false, mark: item.Kind == "video" ? T("▶ Video") : null);
+            tile.PointerPressed += (_, e) => OnLeftClick(tile, e, () => Run(new { type = "showMedia", assetID = item.ID }));
+            tile.ContextMenu = PopupMenu(
+                Item(T("Show on Output"), () => Run(new { type = "showMedia", assetID = item.ID })),
+                new Separator(),
+                Item(T("Delete…"), () => DeleteMedia(item.Name, [item.ID])));
+            mediaTiles.Add((tile, new HashSet<Guid> { item.ID }));
+            mediaRow.Children.Add(tile);
+        }
+    }
+
+    /// <summary>A PDF: its first page with the page count and its name, and, when open, its pages beside it.</summary>
+    private Control PdfItem(MediaItem pdf, List<MediaPage> pages)
+    {
+        var isOpen = openDocuments.Contains(pdf.ID);
+        var count = pages.Count == 1 ? T("1 page") : T("{0} pages", pages.Count);
+        var header = MediaTile(pages.FirstOrDefault()?.Path, (isOpen ? "▾  " : "▸  ") + pdf.Name, fit: true, mark: "PDF · " + count);
+        Avalonia.Automation.AutomationProperties.SetName(header,
+            T("{0}, PDF, {1}", pdf.Name, count) + ", " + (isOpen ? T("open") : T("closed")));
+        void Toggle()
+        {
+            if (!openDocuments.Remove(pdf.ID)) openDocuments.Add(pdf.ID);
+            FillMedia();
+            HighlightMedia();
+        }
+        header.PointerPressed += (_, e) => OnLeftClick(header, e, Toggle);
+        ToolTip.SetTip(header, isOpen ? T("Click to close this PDF. Click a page to show it on the audience output.")
+                                       : T("Click to open this PDF and see its pages."));
+        var ids = pages.Select(p => p.ID).ToHashSet();
+        header.ContextMenu = PopupMenu(
+            Item(isOpen ? T("Close") : T("Open"), Toggle),
+            Item(T("Show the First Page"), () => Run(new { type = "showMedia", assetID = pages[0].ID })),
+            new Separator(),
+            Item(T("Delete PDF…"), () => DeleteMedia(pdf.Name, [.. ids])));
+        mediaTiles.Add((header, ids));
+        if (!isOpen) return header;
+
+        var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        strip.Children.Add(header);
+        foreach (var page in pages)
+        {
+            var tile = MediaTile(page.Path, T("Page {0}", page.Number), fit: true);
+            tile.PointerPressed += (_, e) => OnLeftClick(tile, e, () => Run(new { type = "showMedia", assetID = page.ID }));
+            tile.ContextMenu = PopupMenu(Item(T("Show on Output"), () => Run(new { type = "showMedia", assetID = page.ID })));
+            mediaTiles.Add((tile, new HashSet<Guid> { page.ID }));
+            strip.Children.Add(tile);
+        }
+        var group = new Border { Child = strip, Padding = new Thickness(4), CornerRadius = new CornerRadius(6) };
+        App.UseBrush(group, Border.BackgroundProperty, App.PanelBrushKey);
+        return group;
+    }
+
+    /// <summary>A 160 × 90 picture with its name below. A page is shown whole, as on the output; a picture fills the tile.</summary>
+    private static Border MediaTile(string? path, string name, bool fit, string? mark = null)
+    {
+        var picture = new Panel { Width = MediaTileWidth, Height = MediaTileHeight, Background = Brushes.Black, ClipToBounds = true };
+        if (Pictures.Load(path, thumbnail: true) is { } bitmap)
+            picture.Children.Add(new Image { Source = bitmap, Stretch = fit ? Stretch.Uniform : Stretch.UniformToFill });
+        if (mark is not null)
+        {
+            picture.Children.Add(new Border
+            {
+                Background = new SolidColorBrush(Colors.Black, 0.6),
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Padding = new Thickness(6, 2),
+                Child = new TextBlock { Text = mark, Foreground = Brushes.White, FontWeight = FontWeight.SemiBold, Classes = { "small" } },
+            });
+        }
+        var stack = new StackPanel();
+        stack.Children.Add(picture);
+        stack.Children.Add(new TextBlock
+        {
+            Text = name,
+            Width = MediaTileWidth,
+            Margin = new Thickness(0, 4, 0, 0),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Classes = { "small" },
+        });
+        var tile = new Border
+        {
+            Child = stack,
+            BorderThickness = new Thickness(3),
+            CornerRadius = new CornerRadius(4),
+            Cursor = new Cursor(StandardCursorType.Hand),
+        };
+        Avalonia.Automation.AutomationProperties.SetName(tile, name);
+        return tile;
+    }
+
+    private static void OnLeftClick(Control control, PointerPressedEventArgs e, Action action)
+    {
+        if (!e.GetCurrentPoint(control).Properties.IsLeftButtonPressed) return;
+        action();
+        e.Handled = true;
+    }
+
+    /// <summary>Frames in LIVE's colour the picture or page on the output, and its PDF.</summary>
+    private void HighlightMedia()
+    {
+        foreach (var (tile, ids) in mediaTiles)
+            tile.BorderBrush = state.LiveMediaID is { } live && ids.Contains(live) ? LiveBrush : Brushes.Transparent;
+    }
+
+    private async void DeleteMedia(string name, Guid[] assetIDs)
+    {
+        var sure = await Dialogs.Confirm(this, T("Delete “{0}”?", name),
+            T("It's removed from the media library, and slides that use it lose that background. If it's on screen, it stays until you change it. Edit › Undo brings it back."),
+            T("Delete"));
+        if (sure) Run(new { type = "deleteMedia", assetIDs });
     }
 
     /// <summary>

@@ -3,6 +3,16 @@
 Notable changes to Presenter. Versions follow the release tags; each release's full notes are in
 [docs/release-notes](docs/release-notes).
 
+## Unreleased
+
+### PDFs in the media bin
+- **Import PDF** (File › Import PDF…, or the media bin's Import…) puts the PDF in the media bin as one item, instead
+  of making a presentation of its pages. Click it to open or close it; click a page to show it on the audience
+  output, whole, behind the words. Right-click › Delete PDF… removes all its pages, and Undo brings them back.
+
+### Windows
+- **PDFs and a Media panel (beta 9, windows-v0.1.0-beta.9):** the same, in a Media panel under the slides.
+
 ## v1.6.2 (2026-11-17)
 
 ### Fixes

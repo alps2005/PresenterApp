@@ -13,8 +13,10 @@ final class OperatorUIState {
     var isShowingScriptureOverCue = false
     var isShowingShows = false
     var isShowingCCLIReport = false
-    /// Asks the operator window to import a PDF's pages as a presentation.
+    /// Asks the operator window to import a PDF into the media bin.
     var isImportingPDF = false
+    /// The PDFs open in the media bin, showing their pages (`DocumentPage.documentID`). A PDF just imported opens.
+    var openMediaDocuments: Set<UUID> = []
     var preServiceCheck: PreServiceCheckMode?
     /// The check runs once at launch, when the operator window first appears.
     var hasRunLaunchCheck = false

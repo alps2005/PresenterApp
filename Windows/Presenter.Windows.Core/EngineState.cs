@@ -27,10 +27,34 @@ public sealed class EngineState
     public string? Credits { get; set; }
     public string? UndoName { get; set; }
     public string? RedoName { get; set; }
+    /// <summary>The media library, the newest first: pictures, videos and PDFs.</summary>
+    public List<MediaItem> Media { get; set; } = [];
+    /// <summary>The picture, video or PDF page on the audience output's background, if it's from the library.</summary>
+    public Guid? LiveMediaID { get; set; }
 
     /// <summary>The audience output's content as text, to tell when it changes. Set by <see cref="Engine.State"/>.</summary>
     [JsonIgnore]
     public string AudienceKey { get; set; } = "";
+}
+
+/// <summary>A picture, a video, or a PDF kept as one item with its pages.</summary>
+public sealed class MediaItem
+{
+    /// <summary>The picture's or video's ID, or the PDF's.</summary>
+    public Guid ID { get; set; }
+    /// <summary>"image", "video" or "pdf".</summary>
+    public string Kind { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string? Path { get; set; }
+    /// <summary>A PDF's pages, in page order. Null for a picture or video.</summary>
+    public List<MediaPage>? Pages { get; set; }
+}
+
+public sealed class MediaPage
+{
+    public Guid ID { get; set; }
+    public int Number { get; set; }
+    public string? Path { get; set; }
 }
 
 public sealed class ShowInfo

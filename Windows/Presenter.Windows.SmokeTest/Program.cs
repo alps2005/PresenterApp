@@ -142,12 +142,17 @@ try
         var sizes = pages.Select(SmokePdf.PngSize).ToList();
         Check(sizes.Count == 2 && sizes[0] == (800, 450) && sizes[1] == (618, 800),
             $"each page keeps its shape, landscape and portrait ({string.Join(", ", sizes.Select(s => $"{s.Width}×{s.Height}"))})");
-        var added = engine.Send(new { type = "addPictures", title = "Sermón", paths = pages });
-        Check(added.Ok, $"the pages are added to the show ({added.Error})");
+        var added = engine.Send(new { type = "importPDF", title = "Sermón", paths = pages });
+        Check(added.Ok, $"the PDF goes into the media library ({added.Error})");
         var state = engine.State();
-        Check(state.Items.Count == 1 && state.Items[0].Title == "Sermón" && state.Slides.Count == 2, "the PDF is a presentation, a page per slide");
-        Check(state.Slides.All(s => s.Slide.Background.Kind == "image" && File.Exists(s.Slide.Background.Path)),
-            "each slide's picture is in the project's media folder");
+        var pdfItem = state.Media.FirstOrDefault();
+        Check(state.Items.Count == 0 && state.Media.Count == 1 && pdfItem?.Kind == "pdf" && pdfItem.Name == "Sermón"
+            && pdfItem.Pages?.Count == 2, "the PDF is one item in the media library, with its 2 pages, and no presentation is made");
+        Check(pdfItem?.Pages?.All(p => File.Exists(p.Path)) == true, "each page's picture is in the project's media folder");
+        var secondPage = pdfItem?.Pages?.LastOrDefault()?.ID ?? Guid.Empty;
+        Check(engine.Send(new { type = "showMedia", assetID = secondPage }).Ok, "a page can be shown on the output");
+        state = engine.State();
+        Check(state.LiveMediaID == secondPage && state.Audience?.Background.Kind == "image", "the page is on the audience output's background");
 
         var notAPdf = Path.Combine(root, "not.pdf");
         File.WriteAllText(notAPdf, "This isn't a PDF.");

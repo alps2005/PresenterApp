@@ -1310,16 +1310,6 @@
         }
       }
     },
-    "Choose images and videos to add to the media bin" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige imágenes y videos para agregar a la bandeja multimedia"
-          }
-        }
-      }
-    },
     "Choose music and sounds to add to the audio bin" : {
       "localizations" : {
         "es" : {
@@ -3086,16 +3076,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Importar Biblia…"
-          }
-        }
-      }
-    },
-    "Import images and videos to use as backgrounds. Click one to show it behind the words on screen." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Importa imágenes y videos para usarlos como fondos. Haz clic en uno para mostrarlo detrás de la letra en pantalla."
           }
         }
       }
@@ -8334,6 +8314,122 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zoom"
+          }
+        }
+      }
+    },
+    "Import images, videos and PDFs. Click one to show it on screen, behind the words." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa imágenes, videos y PDF. Haz clic en uno para mostrarlo en pantalla, detrás de la letra."
+          }
+        }
+      }
+    },
+    "Choose images, videos and PDFs to add to the media bin" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige imágenes, videos y PDF para agregar a la bandeja multimedia"
+          }
+        }
+      }
+    },
+    "Page %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página %lld"
+          }
+        }
+      }
+    },
+    "1 page" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 página"
+          }
+        }
+      }
+    },
+    "%lld pages" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld páginas"
+          }
+        }
+      }
+    },
+    "Closed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrado"
+          }
+        }
+      }
+    },
+    "Click to close this PDF. Click a page to show it on the audience output." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para cerrar este PDF. Haz clic en una página para mostrarla en la salida al público."
+          }
+        }
+      }
+    },
+    "Click to open this PDF and see its pages." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para abrir este PDF y ver sus páginas."
+          }
+        }
+      }
+    },
+    "Show First Page on Output" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la primera página en la salida"
+          }
+        }
+      }
+    },
+    "Delete PDF…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar PDF…"
+          }
+        }
+      }
+    },
+    "%@, PDF, %lld pages" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, PDF, %2$lld pages"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, PDF, %2$lld páginas"
           }
         }
       }

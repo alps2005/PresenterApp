@@ -1,18 +1,22 @@
 import Foundation
 import PresenterCore
 
-// Pictures for the Windows app: a PDF's pages, rendered to PNG files by the app (Windows.Data.Pdf), come in as a
-// presentation with one picture per slide, filling the screen over black, as the Mac app's File › Import PDF… does.
+// The media library for the Windows app, as the Mac app's media bin has it: pictures and videos (from a project made on
+// a Mac), and PDFs, each kept as one item that opens to list its pages. The app draws a PDF's pages to PNG files
+// (Windows.Data.Pdf); clicking a page shows it on the audience output, behind the words.
 extension BridgeSession {
-    /// Copies the pictures at `paths` into `Media/`, in order, and adds them to the library and the open show as one
-    /// presentation named `title`, selected. All or nothing: if one picture can't be read, none are kept.
-    func addPictures(at paths: [String], title: String) throws -> BridgeReply {
+    /// Copies a PDF's pages, drawn as pictures at `paths` in page order, into `Media/` as one PDF named `name`. No
+    /// presentation is made. All or nothing: if one picture can't be read, none are kept. Answers the PDF's `documentID`.
+    func importPDF(pages paths: [String], name: String) throws -> BridgeReply {
         guard !paths.isEmpty else { throw BridgeError(Localization.text("That PDF has no pages.")) }
         let store = MediaStore(directory: mediaDirectory, probe: PNGProbe())
+        let documentID = UUID()
         var assets: [MediaAsset] = []
-        for path in paths {
+        for (index, path) in paths.enumerated() {
             do {
-                assets.append(try store.importImage(at: URL(fileURLWithPath: path)))
+                var asset = try store.importImage(at: URL(fileURLWithPath: path))
+                asset.page = DocumentPage(documentID: documentID, documentName: name, number: index + 1)
+                assets.append(asset)
             } catch {
                 for asset in assets { try? FileManager.default.removeItem(at: store.url(for: asset)) }
                 let message = switch error {
@@ -24,10 +28,18 @@ extension BridgeSession {
             }
         }
         for asset in assets { coordinator.addMediaAsset(asset) }
-        guard let item = coordinator.addPresentation(title: title, pictures: assets.map(\.id)) else {
-            throw BridgeError(Localization.text("The pages couldn't be saved as pictures."))
+        return .success(["documentID": documentID.uuidString])
+    }
+
+    /// Shows a picture, a video's first frame or a PDF's page on the audience output, behind the words.
+    func showMedia(_ assetID: UUID) throws -> BridgeReply {
+        guard let background = coordinator.project.asset(withID: assetID)?.background else {
+            throw BridgeError(CommandRejection.unknownMediaAsset.message)
         }
-        return .success(["itemID": item.id.uuidString])
+        switch coordinator.showBackground(background) {
+        case .applied: return .success()
+        case .rejected(let rejection): throw BridgeError(rejection.message)
+        }
     }
 }
 

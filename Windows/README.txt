@@ -20,8 +20,9 @@ What it does
 ------------
 - Make songs by typing or pasting the words (Show > New Song, Ctrl+N), or import song files: OpenLyrics,
   ProPresenter 7 (.pro), ChordPro, SongSelect (.txt, .usr) and plain text (Show > Import Songs, Ctrl+I).
-- Import a PDF (Show > Import PDF): each page becomes a slide, filling the screen. PowerPoint, Keynote and Google
-  Slides decks come in this way after saving them as a PDF.
+- Import a PDF (Show > Import PDF, or Import PDF in the Media panel under the slides): it's one item in the media
+  library. Click it to open or close it, and click a page to show it on screen, behind the words. PowerPoint,
+  Keynote and Google Slides decks come in this way after saving them as a PDF.
 - Scripture (Show > Scripture, Ctrl+B): import a Bible (Zefania, OSIS, USFX or USX), type a reference such as
   Juan 3:16-18 or search for words, and add the passage to the show, with a second Bible below if you like.
 - Build the order of service, and keep several services ("shows").

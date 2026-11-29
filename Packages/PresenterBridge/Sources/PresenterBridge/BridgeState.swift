@@ -46,6 +46,23 @@ struct BridgeState: Encodable {
         var slide: BridgeSlide
     }
 
+    /// A picture, a video or a PDF in the media library. A PDF has its pages, in page order; the others their file.
+    struct MediaItem: Encodable {
+        struct Page: Encodable {
+            var id: UUID
+            var number: Int
+            var path: String?
+        }
+
+        /// The asset's ID, or a PDF's `documentID`.
+        var id: UUID
+        /// "image", "video" or "pdf".
+        var kind: String
+        var name: String
+        var path: String?
+        var pages: [Page]?
+    }
+
     var projectName: String
     var projectRevision: Int
     var problem: String?
@@ -65,6 +82,10 @@ struct BridgeState: Encodable {
     var credits: String?
     var undoName: String?
     var redoName: String?
+    /// The media library, the newest first. Audio isn't listed: it doesn't play in the Windows app yet.
+    var media: [MediaItem]
+    /// The picture, video or page on the audience output's background layer, if it's one from the library.
+    var liveMediaID: UUID?
 
     init(session: BridgeSession, now: Date) {
         let coordinator = session.coordinator
@@ -115,6 +136,17 @@ struct BridgeState: Encodable {
         credits = coordinator.audienceCredits
         undoName = coordinator.canUndo ? coordinator.undoActionName : nil
         redoName = coordinator.canRedo ? coordinator.redoActionName : nil
+        self.media = MediaBinEntry.entries(for: project.mediaAssets.filter { $0.kind != .audio }).reversed().map { entry in
+            switch entry {
+            case .asset(let asset):
+                MediaItem(id: asset.id, kind: asset.kind.rawValue, name: asset.originalFilename, path: media(asset.id))
+            case .document(let id, let name, let pages):
+                MediaItem(id: id, kind: "pdf", name: name, pages: pages.map {
+                    MediaItem.Page(id: $0.id, number: $0.page?.number ?? 0, path: media($0.id))
+                })
+            }
+        }
+        liveMediaID = state.liveBackground?.assetID
     }
 }
 

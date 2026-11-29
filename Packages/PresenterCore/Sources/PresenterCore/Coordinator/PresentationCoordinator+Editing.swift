@@ -84,22 +84,32 @@ extension PresentationCoordinator {
     /// in the media folder until a relaunch, so Undo can bring it back.
     @discardableResult
     public func removeMediaAsset(_ assetID: UUID) -> CommandResult {
+        removeMediaAssets([assetID])
+    }
+
+    /// Deletes several media files as one change to undo: a PDF's pages, say. Rejected, changing nothing, when one
+    /// isn't in the project.
+    @discardableResult
+    public func removeMediaAssets(_ assetIDs: [UUID]) -> CommandResult {
         recordingUndo("Delete Media") {
-            guard project.asset(withID: assetID) != nil else { return reject(.unknownMediaAsset) }
+            guard !assetIDs.isEmpty, assetIDs.allSatisfy({ project.asset(withID: $0) != nil }) else { return reject(.unknownMediaAsset) }
             let date = now()
-            for index in project.presentations.indices where project.presentations[index].uses(assetID) {
-                project.presentations[index].removeMedia(assetID)
-                project.presentations[index].updatedAt = date
+            for assetID in assetIDs {
+                for index in project.presentations.indices where project.presentations[index].uses(assetID) {
+                    project.presentations[index].removeMedia(assetID)
+                    project.presentations[index].updatedAt = date
+                }
+                if project.props.uses(assetID) { project.props.removeMedia(assetID) }
+                for index in project.themes.indices where project.themes[index].background?.assetID == assetID {
+                    project.themes[index].background = nil
+                }
+                for index in project.macros.indices {
+                    project.macros[index].actions.removeAll { $0.audioAssetID == assetID }
+                }
+                Log.coordinator.info("Deleted media asset \(assetID, privacy: .public)")
             }
-            if project.props.uses(assetID) { project.props.removeMedia(assetID) }
-            for index in project.themes.indices where project.themes[index].background?.assetID == assetID {
-                project.themes[index].background = nil
-            }
-            for index in project.macros.indices {
-                project.macros[index].actions.removeAll { $0.audioAssetID == assetID }
-            }
-            project.mediaAssets.removeAll { $0.id == assetID }
-            Log.coordinator.info("Deleted media asset \(assetID, privacy: .public)")
+            let removed = Set(assetIDs)
+            project.mediaAssets.removeAll { removed.contains($0.id) }
             return applied()
         }
     }

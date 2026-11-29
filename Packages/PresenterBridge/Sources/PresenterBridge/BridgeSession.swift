@@ -113,7 +113,11 @@ public final class BridgeSession {
             }
             return .success(["itemID": item.id.uuidString])
         case "importSongs": return try importSongs(at: command.require(\.paths))
-        case "addPictures": return try addPictures(at: command.require(\.paths), title: command.title ?? "")
+
+        // The media library (BridgeSession+Media.swift)
+        case "importPDF": return try importPDF(pages: command.require(\.paths), name: command.title ?? "")
+        case "showMedia": return try showMedia(command.require(\.assetID))
+        case "deleteMedia": return try result(coordinator.removeMediaAssets(command.require(\.assetIDs)))
         case "words":
             let presentationID = try command.require(\.presentationID)
             guard let presentation = coordinator.project.presentation(withID: presentationID) else {
@@ -293,6 +297,8 @@ struct BridgeCommand: Decodable {
     var paths: [String]?
     var bibleID: UUID?
     var secondBibleID: UUID?
+    var assetID: UUID?
+    var assetIDs: [UUID]?
     var abbreviation: String?
     var themeID: UUID?
     var versesPerSlide: Int?
