@@ -191,5 +191,9 @@ enum SpanishText {
         "Type a reference, like Juan 3:16-18.": "Escribe una referencia, como Juan 3:16-18.",
         "That Bible isn't there anymore. Import it again.": "Esa Biblia ya no está. Vuelve a importarla.",
         "That Bible couldn't be read. Import it again.": "No se pudo leer esa Biblia. Vuelve a importarla.",
+        // A PDF's pages in the Windows app (BridgeSession+Pictures.swift), worded as the Mac app's Import PDF.
+        "That PDF has no pages.": "Ese PDF no tiene páginas.",
+        "“{0}” isn't a picture Presenter can read.": "“{0}” no es una imagen que Presenter pueda leer.",
+        "The pages couldn't be saved as pictures.": "No se pudieron guardar las páginas como imágenes.",
     ]
 }

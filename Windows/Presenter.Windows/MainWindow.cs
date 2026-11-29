@@ -36,6 +36,8 @@ public sealed class MainWindow : Window
     private string? shownAudience;
     /// <summary>True while the window sets its own lists, so their change events don't send commands back.</summary>
     private bool updating;
+    /// <summary>True while a PDF's pages are being drawn, so a second import waits for the first.</summary>
+    private bool importingPDF;
 
     private readonly ComboBox showPicker = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly ListBox itemList = new();
@@ -184,6 +186,7 @@ public sealed class MainWindow : Window
                 Submenu(T("_Show"),
                     Item(T("_New Song…"), NewSong, new KeyGesture(Key.N, KeyModifiers.Control)),
                     Item(T("_Import Songs…"), ImportSongs, new KeyGesture(Key.I, KeyModifiers.Control)),
+                    Item(T("Import _PDF…"), ImportPDF),
                     Item(T("Scrip_ture…"), ShowScripture, new KeyGesture(Key.B, KeyModifiers.Control)),
                     new Separator(),
                     Item(T("New _Show…"), NewShow),
@@ -486,6 +489,57 @@ public sealed class MainWindow : Window
         var lines = string.Join("\n", failures.Select(f => $"• {f.File}: {f.Reason}"));
         await Dialogs.Inform(this, T("Some files weren't imported"),
             (added == 1 ? T("1 song was added.") : T("{0} songs were added.", added)) + " " + T("These files weren't:") + "\n\n" + lines);
+    }
+
+    /// <summary>
+    /// Turns a PDF's pages into a presentation, one picture per slide filling the screen over black, added to the show.
+    /// PowerPoint, Keynote and Google Slides decks come in this way after saving them as a PDF. The pages are drawn
+    /// off the UI thread, so the show can carry on live meanwhile; the status bar counts them.
+    /// </summary>
+    private async void ImportPDF()
+    {
+        if (importingPDF) return;
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = T("Import PDF"),
+            FileTypeFilter = [new FilePickerFileType(T("PDF documents (save a PowerPoint or Keynote deck as a PDF first)")) { Patterns = ["*.pdf"] }],
+        });
+        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
+        var title = Path.GetFileNameWithoutExtension(path);
+        var folder = Path.Combine(Path.GetTempPath(), "Presenter-PDF-" + Guid.NewGuid());
+        importingPDF = true;
+        var rendering = true;
+        status.Text = T("Reading “{0}”…", title);
+        try
+        {
+            var progress = new Progress<(int Done, int Total)>(page =>
+            {
+                if (rendering) status.Text = T("Importing page {0} of {1}…", page.Done, page.Total);
+            });
+            var pages = await Task.Run(() => PdfPages.RenderAsync(path, folder, PdfPages.MaxPixels, progress));
+            rendering = false;
+            var reply = Run(new { type = "addPictures", title, paths = pages });
+            if (reply.Ok) status.Text = pages.Count == 1 ? T("Added “{0}”: 1 slide.", title) : T("Added “{0}”: {1} slides.", title, pages.Count);
+            else await Dialogs.Inform(this, T("The PDF wasn't imported"), reply.Error ?? "");
+        }
+        catch (PdfPagesException error)
+        {
+            rendering = false;
+            status.Text = "";
+            await Dialogs.Inform(this, T("The PDF wasn't imported"), error.Failure switch
+            {
+                PdfFailure.NoPages => T("That PDF has no pages."),
+                PdfFailure.WriteFailed => T("The pages couldn't be saved as pictures."),
+                _ => T("That PDF couldn't be opened. It may be damaged or password-protected."),
+            });
+        }
+        finally
+        {
+            importingPDF = false;
+            // The engine has copied the pages into the project's Media folder.
+            try { Directory.Delete(folder, recursive: true); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     private async void ShowScripture()

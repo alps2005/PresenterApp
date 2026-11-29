@@ -285,15 +285,32 @@ public sealed class SlideView : Viewbox
         string.IsNullOrWhiteSpace(family) ? new FontFamily("Segoe UI, Arial") : new FontFamily($"{family}, Segoe UI, Arial");
 }
 
-/// <summary>Pictures from the project's media folder, decoded once. Thumbnails use small copies.</summary>
+/// <summary>
+/// Pictures from the project's media folder, decoded once. Thumbnails use small copies. Only the last few full-size
+/// pictures are kept: a PDF's page at 3840 pixels is about 30 MB decoded, and a sermon deck can have dozens.
+/// </summary>
 public static class Pictures
 {
+    private const int FullKept = 6;
     private static readonly Dictionary<string, Bitmap?> Full = [];
+    /// <summary>The full-size pictures' paths, the one used longest ago first.</summary>
+    private static readonly LinkedList<string> FullOrder = new();
     private static readonly Dictionary<string, Bitmap?> Small = [];
 
     public static Bitmap? Load(string? path, bool thumbnail)
     {
         if (string.IsNullOrEmpty(path)) return null;
+        if (!thumbnail)
+        {
+            FullOrder.Remove(path);
+            FullOrder.AddLast(path);
+            // Dropped, not disposed: a window may still be showing it, and it's freed once none is.
+            while (FullOrder.Count > FullKept)
+            {
+                Full.Remove(FullOrder.First!.Value);
+                FullOrder.RemoveFirst();
+            }
+        }
         var cache = thumbnail ? Small : Full;
         if (cache.TryGetValue(path, out var picture)) return picture;
         try
@@ -314,6 +331,7 @@ public static class Pictures
     public static void Forget()
     {
         Full.Clear();
+        FullOrder.Clear();
         Small.Clear();
     }
 }

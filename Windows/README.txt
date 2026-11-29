@@ -20,6 +20,8 @@ What it does
 ------------
 - Make songs by typing or pasting the words (Show > New Song, Ctrl+N), or import song files: OpenLyrics,
   ProPresenter 7 (.pro), ChordPro, SongSelect (.txt, .usr) and plain text (Show > Import Songs, Ctrl+I).
+- Import a PDF (Show > Import PDF): each page becomes a slide, filling the screen. PowerPoint, Keynote and Google
+  Slides decks come in this way after saving them as a PDF.
 - Build the order of service, and keep several services ("shows").
 - Run it live: click a slide, or use the arrow keys and Space. F1 clears everything, F2 the words, F3 the
   background, F4 blacks out the screen and F5 brings it back. V, C, B and the other section keys jump to a song's

@@ -148,6 +148,65 @@ final class BridgeSessionTests: XCTestCase {
         XCTAssertEqual(session.coordinator.project.presentations.map(\.title), ["Grace"])
     }
 
+    /// The first bytes of a PNG this size: its signature and IHDR chunk, all the engine reads.
+    private static func pngHeader(width: UInt32, height: UInt32) -> Data {
+        var data = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 13])
+        data.append(contentsOf: Array("IHDR".utf8))
+        for number in [width, height] { withUnsafeBytes(of: number.bigEndian) { data.append(contentsOf: $0) } }
+        data.append(contentsOf: [8, 6, 0, 0, 0])
+        return data
+    }
+
+    func testAPDFsPagesBecomeAPresentationOfPicturesFillingTheScreen() throws {
+        let pages = folder.appendingPathComponent("pages", isDirectory: true)
+        try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: true)
+        let first = pages.appendingPathComponent("Sermon page 1.png")
+        let second = pages.appendingPathComponent("Sermon page 2.png")
+        try Self.pngHeader(width: 3840, height: 2160).write(to: first)
+        try Self.pngHeader(width: 1527, height: 1976).write(to: second)
+
+        let session = BridgeSession(dataDirectory: folder.appendingPathComponent("project"))
+        let answer = try ok(session, ["type": "addPictures", "title": "Sermon", "paths": [first.path, second.path]])
+        let state = try state(session)
+        XCTAssertEqual(state["selectedItemID"] as? String, answer["itemID"] as? String)
+        XCTAssertEqual((state["items"] as? [[String: Any]])?.map { $0["title"] as? String }, ["Sermon"])
+        let backgrounds = slides(state).compactMap { ($0["slide"] as? [String: Any])?["background"] as? [String: Any] }
+        XCTAssertEqual(backgrounds.map { $0["kind"] as? String }, ["image", "image"])
+        XCTAssertEqual(backgrounds.map { $0["scaling"] as? String }, ["fit", "fit"])
+        for background in backgrounds {
+            let path = try XCTUnwrap(background["path"] as? String)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: path), path)
+        }
+        let assets = session.coordinator.project.mediaAssets
+        XCTAssertEqual(assets.map(\.pixelWidth), [3840, 1527])
+        XCTAssertEqual(assets.map(\.pixelHeight), [2160, 1976])
+
+        // Undo takes the presentation away; the pictures stay recorded, as on the Mac.
+        try ok(session, ["type": "undo"])
+        XCTAssertTrue(session.coordinator.project.presentations.isEmpty)
+        XCTAssertEqual(session.coordinator.project.mediaAssets.count, 2)
+    }
+
+    func testPicturesThatCantBeReadAddNothing() throws {
+        let pages = folder.appendingPathComponent("pages", isDirectory: true)
+        try FileManager.default.createDirectory(at: pages, withIntermediateDirectories: true)
+        let good = pages.appendingPathComponent("page 1.png")
+        try Self.pngHeader(width: 1920, height: 1080).write(to: good)
+        let bad = pages.appendingPathComponent("page 2.png")
+        try Data("not a picture".utf8).write(to: bad)
+
+        let session = BridgeSession(dataDirectory: folder.appendingPathComponent("project"))
+        let answer = try reply(session, ["type": "addPictures", "title": "Broken", "paths": [good.path, bad.path]])
+        XCTAssertEqual(answer["ok"] as? Bool, false)
+        XCTAssertTrue((answer["error"] as? String ?? "").contains("page 2.png"))
+        XCTAssertTrue(session.coordinator.project.presentations.isEmpty)
+        XCTAssertTrue(session.coordinator.project.mediaAssets.isEmpty)
+        let media = folder.appendingPathComponent("project/Media").path
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: media)) ?? [], [])
+
+        XCTAssertEqual(try reply(session, ["type": "addPictures", "title": "None", "paths": [String]()])["ok"] as? Bool, false)
+    }
+
     func testEditingWordsRewritesTheSlides() throws {
         let session = BridgeSession(dataDirectory: folder)
         try ok(session, ["type": "addSong", "title": "One", "text": Self.lyrics])

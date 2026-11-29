@@ -130,6 +130,33 @@ try
             $"the passage is in the show, a verse per slide ({state.Slides.Count} slides)");
     }
 
+    using (var engine = Engine.Open(Path.Combine(root, "pdf")))
+    {
+        // A PDF's pages, drawn by the PDF reader built into Windows, become a presentation of pictures. Rendered
+        // synchronously: after an await this would carry on another thread, and the engine refuses those.
+        var pdf = Path.Combine(root, "Sermón.pdf");
+        File.WriteAllBytes(pdf, SmokePdf.TwoPages());
+        var folder = Path.Combine(root, "pdf-pages");
+        var pages = PdfPages.RenderAsync(pdf, folder, maxPixels: 800).GetAwaiter().GetResult();
+        Check(pages.Count == 2, $"a PDF's pages are drawn as pictures ({pages.Count})");
+        var sizes = pages.Select(SmokePdf.PngSize).ToList();
+        Check(sizes.Count == 2 && sizes[0] == (800, 450) && sizes[1] == (618, 800),
+            $"each page keeps its shape, landscape and portrait ({string.Join(", ", sizes.Select(s => $"{s.Width}×{s.Height}"))})");
+        var added = engine.Send(new { type = "addPictures", title = "Sermón", paths = pages });
+        Check(added.Ok, $"the pages are added to the show ({added.Error})");
+        var state = engine.State();
+        Check(state.Items.Count == 1 && state.Items[0].Title == "Sermón" && state.Slides.Count == 2, "the PDF is a presentation, a page per slide");
+        Check(state.Slides.All(s => s.Slide.Background.Kind == "image" && File.Exists(s.Slide.Background.Path)),
+            "each slide's picture is in the project's media folder");
+
+        var notAPdf = Path.Combine(root, "not.pdf");
+        File.WriteAllText(notAPdf, "This isn't a PDF.");
+        var failure = (PdfFailure?)null;
+        try { PdfPages.RenderAsync(notAPdf, Path.Combine(root, "no-pages")).GetAwaiter().GetResult(); }
+        catch (PdfPagesException error) { failure = error.Failure; }
+        Check(failure == PdfFailure.Unreadable, $"a file that isn't a PDF is turned down ({failure})");
+    }
+
     Engine.SetLanguage("es");
     using (var engine = Engine.Open(Path.Combine(root, "spanish")))
     {
@@ -159,3 +186,45 @@ finally
 
 Report(failures == 0 ? "All checks passed." : $"{failures} checks failed.");
 return failures == 0 ? 0 : 1;
+
+/// <summary>A small PDF made here, so the check doesn't depend on a file in the repo or a download.</summary>
+static class SmokePdf
+{
+    /// <summary>Two pages: a landscape 800×450 with a red box, and a US Letter portrait with a blue one.</summary>
+    public static byte[] TwoPages()
+    {
+        string[] objects =
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 800 450] /Resources << >> /Contents 4 0 R >>",
+            Stream("1 0 0 rg 100 100 600 250 re f"),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> /Contents 6 0 R >>",
+            Stream("0 0 1 rg 50 50 200 200 re f"),
+        ];
+        var pdf = new System.Text.StringBuilder("%PDF-1.4\n");
+        var offsets = new List<int>();
+        for (var index = 0; index < objects.Length; index++)
+        {
+            offsets.Add(pdf.Length);
+            pdf.Append($"{index + 1} 0 obj\n{objects[index]}\nendobj\n");
+        }
+        var xref = pdf.Length;
+        pdf.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+        foreach (var offset in offsets) pdf.Append($"{offset:D10} 00000 n \n");
+        pdf.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+        // All ASCII, so the offsets counted in characters are bytes.
+        return System.Text.Encoding.ASCII.GetBytes(pdf.ToString());
+    }
+
+    private static string Stream(string content) => $"<< /Length {content.Length} >>\nstream\n{content}\nendstream";
+
+    /// <summary>The width and height in a PNG's header.</summary>
+    public static (int Width, int Height) PngSize(string path)
+    {
+        var header = new byte[24];
+        using (var file = File.OpenRead(path)) file.ReadExactly(header);
+        int Number(int start) => header[start] << 24 | header[start + 1] << 16 | header[start + 2] << 8 | header[start + 3];
+        return (Number(16), Number(20));
+    }
+}

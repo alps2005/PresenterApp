@@ -113,6 +113,7 @@ public final class BridgeSession {
             }
             return .success(["itemID": item.id.uuidString])
         case "importSongs": return try importSongs(at: command.require(\.paths))
+        case "addPictures": return try addPictures(at: command.require(\.paths), title: command.title ?? "")
         case "words":
             let presentationID = try command.require(\.presentationID)
             guard let presentation = coordinator.project.presentation(withID: presentationID) else {
